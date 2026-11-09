@@ -89,6 +89,16 @@ python evals/run_eval.py            # add --judge for LLM-as-judge faithfulness
 
 ---
 
+## Documentation
+
+| Guide | What's inside |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Project structure, ingestion and agent flow diagrams, hybrid retrieval, state, a request step by step, configuration |
+| [Glossary](docs/GLOSSARY.md) | RAG, agentic, retrieval, LangGraph, evaluation and EU regulation terms, each linked to the code |
+| [Interview prep](docs/INTERVIEW_PREP.md) | Pitches, whiteboard diagram, design trade-offs, likely questions with answers, production and limitations |
+
+---
+
 ## Project structure
 
 ```
