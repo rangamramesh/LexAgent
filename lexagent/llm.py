@@ -1,0 +1,103 @@
+"""Thin LLM abstraction: Ollama (free/local), Anthropic (API), or a scripted fake for tests."""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Callable, Protocol
+
+import httpx
+
+from .config import Settings, get_settings
+
+
+class LLM(Protocol):
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str: ...
+
+
+class OllamaLLM:
+    def __init__(self, s: Settings):
+        self.s = s
+        self.client = httpx.Client(base_url=s.ollama_base_url, timeout=s.llm_timeout)
+
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str:
+        body: dict[str, Any] = {
+            "model": self.s.fast_model if fast else self.s.llm_model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "options": {"temperature": self.s.llm_temperature},
+        }
+        if json_mode:
+            body["format"] = "json"
+        try:
+            r = self.client.post("/api/chat", json=body)
+        except httpx.ConnectError as e:  # friendlier than a stack trace
+            raise RuntimeError(
+                f"Cannot reach Ollama at {self.s.ollama_base_url}. Install it from https://ollama.com, "
+                f"then run `ollama pull {body['model']}`."
+            ) from e
+        r.raise_for_status()
+        return r.json()["message"]["content"]
+
+
+class AnthropicLLM:
+    URL = "https://api.anthropic.com/v1/messages"
+
+    def __init__(self, s: Settings):
+        if not s.anthropic_api_key:
+            raise RuntimeError("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY (API credits are separate from a Claude subscription).")
+        self.s = s
+        self.client = httpx.Client(timeout=s.llm_timeout)
+
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str:
+        if json_mode:
+            system += "\n\nRespond with a single JSON object and nothing else."
+        r = self.client.post(
+            self.URL,
+            headers={"x-api-key": self.s.anthropic_api_key, "anthropic-version": "2023-06-01"},
+            json={
+                "model": self.s.fast_model if fast else self.s.llm_model,
+                "max_tokens": 2048,
+                "temperature": self.s.llm_temperature,
+                "system": system,
+                "messages": [{"role": "user", "content": user}],
+            },
+        )
+        r.raise_for_status()
+        return "".join(b.get("text", "") for b in r.json()["content"])
+
+
+class FakeLLM:
+    """Deterministic LLM for tests: `handler(system, user, json_mode)` returns the reply."""
+
+    def __init__(self, handler: Callable[[str, str, bool], str]):
+        self.handler = handler
+        self.calls: list[tuple[str, str]] = []
+
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str:
+        self.calls.append((system, user))
+        return self.handler(system, user, json_mode)
+
+
+def get_llm(s: Settings | None = None) -> LLM:
+    s = s or get_settings()
+    if s.llm_provider == "ollama":
+        return OllamaLLM(s)
+    if s.llm_provider == "anthropic":
+        return AnthropicLLM(s)
+    raise ValueError(f"Unknown LLM_PROVIDER {s.llm_provider!r}")
+
+
+def parse_json(text: str, default: dict | None = None) -> dict:
+    """Best-effort JSON extraction: tolerates code fences and chatter around the object."""
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    try:
+        out = json.loads(text)
+        return out if isinstance(out, dict) else (default or {})
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", text, flags=re.S)
+        if m:
+            try:
+                return json.loads(m.group(0))
+            except json.JSONDecodeError:
+                pass
+    return dict(default or {})

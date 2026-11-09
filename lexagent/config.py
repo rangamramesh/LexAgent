@@ -1,0 +1,59 @@
+"""Central configuration. Every value can be overridden with an env var or a .env file."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+
+    # --- LLM -----------------------------------------------------------
+    # "ollama" (free, local, default) | "anthropic" (needs API credits) | "fake" (tests)
+    llm_provider: str = "ollama"
+    llm_model: str = "qwen2.5:7b"          # used for answer synthesis
+    llm_fast_model: str = ""               # used for routing/grading; falls back to llm_model
+    ollama_base_url: str = "http://localhost:11434"
+    anthropic_api_key: str = ""
+    llm_temperature: float = 0.0
+    llm_timeout: float = 180.0
+
+    # --- Embeddings / retrieval ---------------------------------------
+    # "fastembed" (local ONNX models) | "hash" (dependency-free, tests only)
+    embedding_backend: str = "fastembed"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    use_reranker: bool = True
+    data_dir: Path = Path("data")
+    collection: str = "lexagent"
+    top_k_vector: int = 20
+    top_k_bm25: int = 20
+    top_k_final: int = 6
+
+    # --- Agent ---------------------------------------------------------
+    max_retrieval_attempts: int = 3        # corrective-RAG loop cap
+    max_generation_attempts: int = 2       # hallucination-check regenerations
+    web_search_enabled: bool = False       # needs `pip install lexagent[web]`
+
+    @property
+    def fast_model(self) -> str:
+        return self.llm_fast_model or self.llm_model
+
+    @property
+    def raw_dir(self) -> Path:
+        return self.data_dir / "raw"
+
+    @property
+    def chunks_path(self) -> Path:
+        return self.data_dir / "chunks.jsonl"
+
+    @property
+    def qdrant_path(self) -> Path:
+        return self.data_dir / "qdrant"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,22 @@
+SIMPLIFIED TEST FIXTURE. Paraphrased, shortened text shaped like a EUR-Lex page. Not the authoritative legal text.
+REGULATION (EU) 2016/679 OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL
+Whereas:
+(1) The protection of natural persons in relation to the processing of personal data is a fundamental right.
+(71) The data subject should have the right not to be subject to a decision based solely on automated processing which produces legal effects or similarly significantly affects him or her, such as e-recruiting practices without human intervention.
+HAVE ADOPTED THIS REGULATION:
+CHAPTER II
+PRINCIPLES
+Article 5
+Principles relating to processing of personal data
+Personal data shall be processed lawfully, fairly and in a transparent manner; collected for specified purposes; adequate and limited to what is necessary (data minimisation).
+Article 6
+Lawfulness of processing
+Processing shall be lawful only if at least one legal basis applies, such as consent, performance of a contract, a legal obligation, or legitimate interests.
+CHAPTER III
+RIGHTS OF THE DATA SUBJECT
+Article 22
+Automated individual decision-making, including profiling
+The data subject shall have the right not to be subject to a decision based solely on automated processing, including profiling, which produces legal effects concerning him or her. The controller shall implement measures including the right to obtain human intervention.
+Article 35
+Data protection impact assessment
+Where processing using new technologies is likely to result in a high risk to the rights and freedoms of natural persons, the controller shall carry out a data protection impact assessment prior to the processing.

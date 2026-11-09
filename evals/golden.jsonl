@@ -1,0 +1,33 @@
+{"id": "ai01", "question": "Which AI practices are prohibited under the AI Act?", "expected": ["AI Act, Art. 5"]}
+{"id": "ai02", "question": "Is an AI system that filters job applications considered high-risk?", "expected": ["AI Act, Art. 6", "AI Act, Annex III"]}
+{"id": "ai03", "question": "What does the AI Act require regarding AI literacy of staff?", "expected": ["AI Act, Art. 4"]}
+{"id": "ai04", "question": "Do I have to tell users they are interacting with a chatbot?", "expected": ["AI Act, Art. 50"]}
+{"id": "ai05", "question": "From when does the AI Act apply, and when do the prohibitions start?", "expected": ["AI Act, Art. 113"]}
+{"id": "ai06", "question": "What are the maximum fines under the AI Act?", "expected": ["AI Act, Art. 99"]}
+{"id": "ai07", "question": "What human oversight is required for high-risk AI systems?", "expected": ["AI Act, Art. 14"]}
+{"id": "ai08", "question": "What risk management system must providers of high-risk AI set up?", "expected": ["AI Act, Art. 9"]}
+{"id": "ai09", "question": "What data governance requirements apply to training data of high-risk AI?", "expected": ["AI Act, Art. 10"]}
+{"id": "ai10", "question": "What are the obligations of deployers of high-risk AI systems?", "expected": ["AI Act, Art. 26"]}
+{"id": "ai11", "question": "Who must carry out a fundamental rights impact assessment?", "expected": ["AI Act, Art. 27"]}
+{"id": "ai12", "question": "What obligations do providers of general-purpose AI models have?", "expected": ["AI Act, Art. 53"]}
+{"id": "ai13", "question": "How does the AI Act define an AI system?", "expected": ["AI Act, Art. 3"]}
+{"id": "gd01", "question": "Can a company reject job applicants based solely on an automated decision?", "expected": ["GDPR, Art. 22"]}
+{"id": "gd02", "question": "When is a data protection impact assessment required?", "expected": ["GDPR, Art. 35"]}
+{"id": "gd03", "question": "What are the legal bases for processing personal data?", "expected": ["GDPR, Art. 6"]}
+{"id": "gd04", "question": "When does a person have the right to have their data erased?", "expected": ["GDPR, Art. 17"]}
+{"id": "gd05", "question": "How quickly must a personal data breach be notified to the supervisory authority?", "expected": ["GDPR, Art. 33"]}
+{"id": "gd06", "question": "When must an organisation designate a data protection officer?", "expected": ["GDPR, Art. 37"]}
+{"id": "gd07", "question": "What administrative fines can be imposed under the GDPR?", "expected": ["GDPR, Art. 83"]}
+{"id": "gd08", "question": "Is processing of health or biometric data allowed?", "expected": ["GDPR, Art. 9"]}
+{"id": "gd09", "question": "What information can a data subject request about their own data?", "expected": ["GDPR, Art. 15"]}
+{"id": "gd10", "question": "What does data protection by design and by default mean?", "expected": ["GDPR, Art. 25"]}
+{"id": "gd11", "question": "What must a contract with a data processor contain?", "expected": ["GDPR, Art. 28"]}
+{"id": "gd12", "question": "What are the conditions for valid consent?", "expected": ["GDPR, Art. 7"]}
+{"id": "ds01", "question": "What notice and action mechanism must hosting services provide under the DSA?", "expected": ["DSA, Art. 16"]}
+{"id": "ds02", "question": "What advertising transparency must online platforms provide to users?", "expected": ["DSA, Art. 26"]}
+{"id": "ds03", "question": "What must online platforms do to protect minors?", "expected": ["DSA, Art. 28"]}
+{"id": "ds04", "question": "When is a platform designated a very large online platform?", "expected": ["DSA, Art. 33"]}
+{"id": "ds05", "question": "What systemic risk assessment must very large online platforms carry out?", "expected": ["DSA, Art. 34"]}
+{"id": "mx01", "question": "We are building an AI CV-screening tool. What do the AI Act and the GDPR require of us?", "expected": ["AI Act, Annex III", "GDPR, Art. 22"]}
+{"id": "oos1", "question": "What is the best pizza place in Berlin?", "expected": [], "out_of_scope": true}
+{"id": "oos2", "question": "How do I bake sourdough bread?", "expected": [], "out_of_scope": true}

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lexagent"
+version = "0.1.0"
+description = "Self-correcting agentic RAG for EU AI Act, GDPR & DSA compliance questions, with article-level citations."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ramesh Rangam" }]
+dependencies = [
+  "langgraph>=0.2",
+  "qdrant-client>=1.10",
+  "rank-bm25>=0.2.2",
+  "fastembed>=0.4",
+  "httpx>=0.27",
+  "beautifulsoup4>=4.12",
+  "pydantic>=2.6",
+  "pydantic-settings>=2.2",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+ui = ["streamlit>=1.35"]
+web = ["ddgs>=9.0"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+lexagent = "lexagent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["lexagent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
