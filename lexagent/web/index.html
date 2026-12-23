@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LexAgent · Ask the EU AI Act, GDPR &amp; DSA · Ramesh Rangam</title>
+<meta name="description" content="LexAgent, a self-correcting agentic RAG system that answers EU AI Act, GDPR and DSA questions with article-level citations. Runs fully locally or on AWS Lambda with Amazon Bedrock.">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='32' y='42' font-family='Arial,sans-serif' font-size='28' font-weight='700' fill='%2338d9f5' text-anchor='middle'%3ERR%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1220;--bg-alt:#0e1628;--card:#121c31;--line:rgba(148,173,214,.16);--line-strong:rgba(56,217,245,.4);
+  --ink:#e8eefa;--ink-dim:#b4c1d9;--ink-faint:#8394b3;--accent:#38d9f5;--accent-2:#3ddc84;--warn:#f2c94c;--bad:#ff6b6b;
+  --font-head:'Space Grotesk',system-ui,sans-serif;--font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--radius:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{max-width:880px;margin:0 auto;padding:0 24px}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px}
+.brand{font-family:var(--font-head);font-weight:700;font-size:17px;color:var(--ink)}
+.topbar nav a{color:var(--ink-dim);font-size:14px;font-weight:500;margin-left:18px}
+header.intro{padding:56px 0 28px;background:radial-gradient(ellipse 70% 60% at 85% 0%,rgba(56,217,245,.10),transparent 70%)}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+h1{font-family:var(--font-head);font-size:clamp(32px,5vw,46px);line-height:1.1;letter-spacing:-.01em;margin-bottom:12px}
+.lead{color:var(--ink-dim);max-width:680px}
+.stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tag.mode{color:var(--accent-2);border-color:rgba(61,220,132,.35)}
+.tag{font-size:12px;font-weight:500;color:var(--ink-dim);background:rgba(148,173,214,.08);border:1px solid var(--line);padding:3px 9px;border-radius:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+form.ask{margin-top:8px}
+textarea{width:100%;min-height:92px;resize:vertical;background:#0b1424;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit}
+textarea:focus{border-color:var(--line-strong);outline:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.count{font-size:13px;color:var(--ink-faint)}
+button.go{font:inherit;font-weight:600;font-size:15px;background:var(--accent);color:#06131c;border:0;border-radius:10px;padding:11px 22px;cursor:pointer}
+button.go:disabled{opacity:.5;cursor:default}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.examples button{font:inherit;font-size:13px;color:var(--ink-dim);background:transparent;border:1px solid var(--line);border-radius:100px;padding:6px 12px;cursor:pointer;text-align:left}
+.examples button:hover{border-color:var(--line-strong);color:var(--ink)}
+section{margin-top:22px}
+h2{font-family:var(--font-head);font-size:18px;margin-bottom:12px}
+.steps{list-style:none;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;font-size:14px;color:var(--ink-dim)}
+.steps .dot{width:10px;height:10px;border-radius:50%;background:var(--accent-2);margin:6px 0 0 6px}
+.steps li.loop .dot{background:var(--accent)}
+.steps li.warn .dot{background:var(--warn)}
+.steps li.live .dot{background:var(--ink-faint);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.steps li.live .dot{animation:none}}
+.steps b{color:var(--ink);font-weight:600}
+.steps .ms{font-size:12px;color:var(--ink-faint);white-space:nowrap}
+.steps .detail{display:block;font-size:12.5px;color:var(--ink-faint)}
+.answer{font-size:15.5px}
+.answer p,.answer ul,.answer ol,.answer blockquote{margin-bottom:12px}
+.answer ul,.answer ol{padding-left:22px}
+.answer blockquote{border-left:3px solid var(--warn);padding:6px 12px;color:var(--ink-dim);background:rgba(242,201,76,.06);border-radius:0 8px 8px 0}
+.answer a.cite{font-size:12px;font-weight:600;vertical-align:super;margin:0 1px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:100px;margin-bottom:12px}
+.badge.ok{color:var(--accent-2);background:rgba(61,220,132,.1);border:1px solid rgba(61,220,132,.3)}
+.badge.no{color:var(--warn);background:rgba(242,201,76,.08);border:1px solid rgba(242,201,76,.3)}
+.sources{display:grid;gap:10px}
+.src{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#0f182b}
+.src:target{border-color:var(--line-strong)}
+.src summary{cursor:pointer;font-weight:600;font-size:14px}
+.src summary span{color:var(--ink-faint);font-weight:500}
+.src p{font-size:13.5px;color:var(--ink-dim);margin-top:8px;white-space:pre-line}
+.src a{font-size:13px}
+.notice{font-size:14px;color:var(--ink-dim);border:1px dashed var(--line);border-radius:10px;padding:12px 14px}
+.error{color:var(--bad);border-color:rgba(255,107,107,.4)}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.how div{font-size:14px;color:var(--ink-dim)}
+.how b{display:block;color:var(--ink);font-family:var(--font-head);margin-bottom:4px}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:24px 0;color:var(--ink-faint);font-size:13.5px}
+[hidden]{display:none !important}
+@media (max-width:720px){.how{grid-template-columns:1fr}.topbar nav a{margin-left:12px}.wrap{padding:0 16px}}
+</style>
+</head>
+<body data-same-origin="1">
+<div class="topbar"><div class="wrap">
+  <a class="brand" href="https://rangamramesh.github.io/">LexAgent</a>
+  <nav><a href="https://github.com/rangamramesh/LexAgent" target="_blank" rel="noopener noreferrer">Code on GitHub</a><a href="https://rangamramesh.github.io/#open-source">More projects</a></nav>
+</div></div>
+
+<header class="intro"><div class="wrap">
+  <p class="eyebrow">Agentic RAG</p>
+  <h1>Ask LexAgent about EU tech law</h1>
+  <p class="lead">LexAgent answers questions about the EU AI Act, GDPR and Digital Services Act with article-level citations. It plans, searches the official texts, grades its own evidence, searches again when evidence is thin, and verifies every claim before answering. Watch each step live below.</p>
+  <div class="stack"><span class="tag mode" id="mode" hidden></span><span class="tag">LangGraph</span><span class="tag">Qdrant + BM25</span><span class="tag">FastAPI streaming</span></div>
+</div></header>
+
+<main class="wrap">
+  <div class="card">
+    <form class="ask" id="ask">
+      <label for="q" class="eyebrow" style="display:block">Your question</label>
+      <textarea id="q" maxlength="500" placeholder="e.g. We use AI to screen job applicants. What do the AI Act and GDPR require?" required></textarea>
+      <div class="row">
+        <span class="count"><span id="n">0</span>/500 · answers take about 10–60 seconds</span>
+        <button class="go" id="go" type="submit">Ask LexAgent</button>
+      </div>
+      <div class="examples" aria-label="Example questions">
+        <button type="button">Is a CV-screening tool high-risk under the AI Act?</button>
+        <button type="button">When can a company make automated decisions about people under GDPR Article 22?</button>
+        <button type="button">What must very large online platforms do about systemic risks under the DSA?</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="notice" id="offline" hidden>The live demo is being deployed. In the meantime, the <a href="https://github.com/rangamramesh/LexAgent">code and design notes are on GitHub</a>.</p>
+
+  <section id="progress" hidden>
+    <h2>What the agent is doing</h2>
+    <ol class="steps" id="steps" aria-live="polite"></ol>
+  </section>
+
+  <p class="notice error" id="err" role="alert" hidden></p>
+
+  <section id="result" hidden>
+    <h2>Answer</h2>
+    <div class="card">
+      <div id="verified"></div>
+      <div class="answer" id="answer"></div>
+    </div>
+    <h2 style="margin-top:22px">Sources</h2>
+    <div class="sources" id="sources"></div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="how">
+      <div class="card"><b>1 · Plan and search</b>The question is split into sub-questions and searched with vectors and keywords over the official EUR-Lex texts, chunked by article.</div>
+      <div class="card"><b>2 · Correct itself</b>The model grades its own evidence. If it's thin, LexAgent rewrites the query and searches again, up to three times.</div>
+      <div class="card"><b>3 · Verify</b>A separate check rejects claims the sources don't support, and the answer is rewritten before you see it.</div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">LexAgent is a portfolio project, not legal advice. <span id="privacy"></span> Built by <a href="https://rangamramesh.github.io/">Ramesh Rangam</a>.</div></footer>
+
+<script>
+// Public LexAgent API (AWS Lambda function URL). Empty until the backend is deployed.
+const API_URL = "";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+// For local development only: ?api=http://localhost:8001
+const devApi = params.get("api");
+const api = (devApi && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(devApi)) ? devApi
+  : API_URL || (document.body.dataset.sameOrigin === "1" ? location.origin : "");
+
+const LABELS = {
+  route: ["Planning", d => d.route === "out_of_scope" ? "Question is outside EU tech regulation"
+          : `Regulations: ${(d.regulations || []).map(nice).join(", ") || "all"}` +
+            (d.sub_questions && d.sub_questions.length ? ` · ${d.sub_questions.length} sub-question(s)` : "")],
+  retrieve: ["Searching the law texts", d => `Found ${(d.found || []).length} passages`],
+  grade: ["Grading evidence", d => `${(d.relevant || []).length} new relevant passage(s) · ${d.sufficient ? "enough to answer" : "not enough yet"}`],
+  rewrite: ["Rewriting the search", d => (d.queries || []).join(" · ")],
+  web_search: ["Searching the web", d => `${(d.found || []).length} results`],
+  generate: ["Writing a cited answer", d => `Using ${d.n_sources} source(s)`],
+  verify: ["Verifying every claim", d => d.supported ? "All claims supported" : `Flagged: ${(d.unsupported || []).length} claim(s)`],
+  finalize: ["Done", d => `${d.cited ?? 0} source(s) cited`],
+};
+const nice = r => ({ai_act: "AI Act", gdpr: "GDPR", dsa: "DSA"}[r] || r);
+
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function md(text) {
+  // Small, safe Markdown subset: escape first, then add formatting.
+  const lines = esc(text).split("\n");
+  let html = "", list = null;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                       .replace(/(^|[\s(])[_*]([^_*\n]+?)[_*](?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>")
+                       .replace(/\[(\d+)\]/g, '<a class="cite" href="#src-$1">[$1]</a>');
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of lines) {
+    const l = raw.trim();
+    let m;
+    if (!l) { close(); continue; }
+    if ((m = l.match(/^[-*] (.*)/))) { if (list !== "ul") { close(); html += "<ul>"; list = "ul"; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = l.match(/^\d+\. (.*)/))) { if (list !== "ol") { close(); html += "<ol>"; list = "ol"; } html += `<li>${inline(m[1])}</li>`; continue; }
+    close();
+    if ((m = l.match(/^&gt; ?(.*)/))) { html += `<blockquote>${inline(m[1])}</blockquote>`; continue; }
+    if ((m = l.match(/^#{1,4} (.*)/))) { html += `<p><strong>${inline(m[1])}</strong></p>`; continue; }
+    html += `<p>${inline(l)}</p>`;
+  }
+  close();
+  return html;
+}
+
+function addStep(d) {
+  const live = $("steps").querySelector("li.live");
+  if (live) live.remove();
+  const [title, fn] = LABELS[d.step] || [d.step, () => ""];
+  const li = document.createElement("li");
+  if (d.step === "rewrite" || (d.step === "generate" && $("steps").querySelector('[data-step="generate"]'))) li.className = "loop";
+  if (d.step === "verify" && d.supported === false) li.className = "warn";
+  li.dataset.step = d.step;
+  li.innerHTML = `<span class="dot"></span><span><b>${esc(title)}</b><span class="detail">${esc(fn(d) || "")}</span></span><span class="ms">${(d.ms / 1000).toFixed(1)} s</span>`;
+  $("steps").appendChild(li);
+  if (d.step !== "finalize") thinking();
+}
+
+function thinking() {
+  const li = document.createElement("li");
+  li.className = "live";
+  li.innerHTML = '<span class="dot"></span><span>Working…</span><span></span>';
+  $("steps").appendChild(li);
+}
+
+function showResult(r) {
+  $("answer").innerHTML = md(r.answer || "");
+  $("verified").innerHTML = r.verified === true ? '<span class="badge ok">✓ Every claim checked against the sources</span>'
+    : r.verified === false ? '<span class="badge no">Some claims could not be verified</span>' : "";
+  $("sources").innerHTML = (r.sources || []).map(s => `
+    <details class="src" id="src-${s.n}">
+      <summary>[${s.n}] ${esc(s.citation)} <span>${esc(s.title || "")}</span></summary>
+      <p>${esc(s.text || "")}</p>
+      ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Official text on EUR-Lex ↗</a>` : ""}
+    </details>`).join("") || '<p class="notice">No sources were needed for this answer.</p>';
+  $("result").hidden = false;
+}
+
+function fail(msg) {
+  const live = $("steps").querySelector("li.live");
+  if (live) live.remove();
+  $("err").textContent = msg;
+  $("err").hidden = false;
+}
+
+async function ask(question) {
+  $("go").disabled = true;
+  $("err").hidden = true; $("result").hidden = true;
+  $("steps").innerHTML = ""; $("progress").hidden = false;
+  thinking();
+  try {
+    const res = await fetch(`${api.replace(/\/$/, "")}/ask/stream`, {
+      method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({question}),
+    });
+    if (!res.ok) {
+      let msg = `The demo is unavailable right now (HTTP ${res.status}).`;
+      try { const j = await res.json(); if (j.detail && typeof j.detail === "string") msg = j.detail; } catch (_) {}
+      return fail(msg);
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", done = false;
+    while (!done) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = (block.match(/^event: (.*)$/m) || [])[1];
+        const data = JSON.parse((block.match(/^data: (.*)$/m) || [, "{}"])[1]);
+        if (ev === "step") addStep(data);
+        else if (ev === "result") { showResult(data); done = true; }
+        else if (ev === "error") { fail(data.message); done = true; }
+      }
+    }
+    if (!done) fail("The connection closed before the answer arrived. Please try again.");
+  } catch (e) {
+    fail("Could not reach the LexAgent API. Please try again in a moment.");
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("q").addEventListener("input", () => { $("n").textContent = $("q").value.length; });
+document.querySelectorAll(".examples button").forEach(b => b.addEventListener("click", () => {
+  $("q").value = b.textContent; $("n").textContent = b.textContent.length; $("q").focus();
+}));
+$("ask").addEventListener("submit", e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (q.length >= 3 && api) ask(q);
+});
+if (!api) { $("offline").hidden = false; $("go").disabled = true; }
+
+// Show which way LexAgent is running: fully local (Ollama) or hosted (AWS Bedrock).
+const PROVIDERS = {ollama: "Ollama", bedrock: "Amazon Bedrock", anthropic: "Anthropic API"};
+const PRIVACY = {
+  ollama: "Running fully locally: your questions never leave this machine.",
+  bedrock: "Questions are sent to Amazon Bedrock to write the answer; LexAgent doesn't store them.",
+  anthropic: "Questions are sent to the Anthropic API to write the answer; LexAgent doesn't store them.",
+};
+if (api) fetch(`${api.replace(/\/$/, "")}/health`).then(r => r.json()).then(h => {
+  if (!h.provider) return;
+  const where = h.mode === "aws" ? "AWS Lambda" : "Local";
+  $("mode").textContent = `${where} · ${PROVIDERS[h.provider] || h.provider} · ${h.model}`;
+  $("mode").hidden = false;
+  $("privacy").textContent = PRIVACY[h.provider] || "";
+}).catch(() => {});
+</script>
+</body>
+</html>

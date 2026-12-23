@@ -34,5 +34,8 @@ lexagent = "lexagent.cli:main"
 [tool.setuptools.packages.find]
 include = ["lexagent*"]
 
+[tool.setuptools.package-data]
+lexagent = ["web/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

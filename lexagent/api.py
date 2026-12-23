@@ -1,5 +1,7 @@
-"""REST API. Run with `lexagent serve` and open http://127.0.0.1:8000/docs.
+"""REST API and chat page. Run with `lexagent serve` and open http://127.0.0.1:8000.
 
+GET  /              the chat page (same page as the hosted AWS demo).
+GET  /health        status, plus which LLM provider and model are running.
 POST /ask           returns the full answer as JSON.
 POST /ask/stream    streams Server-Sent Events: one `step` event per agent node, then `result`.
                     This is what the hosted chat page uses to show the agent working live.
@@ -7,11 +9,13 @@ POST /ask/stream    streams Server-Sent Events: one `step` event per agent node,
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -70,9 +74,20 @@ def _check(req: AskRequest, request: Request) -> str:
     return q
 
 
+WEB_PAGE = Path(__file__).parent / "web" / "index.html"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def chat_page():
+    return WEB_PAGE.read_text(encoding="utf-8")
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": __version__}
+    s = get_settings()
+    return {"status": "ok", "version": __version__,
+            "mode": "aws" if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else "local",
+            "provider": s.llm_provider, "model": s.llm_model}
 
 
 @app.post("/ask", response_model=AskResponse)

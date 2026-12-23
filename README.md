@@ -4,11 +4,17 @@
 
 Ask *"We're building a CV-screening tool. What do the AI Act and GDPR require?"* and LexAgent plans sub-questions, searches the official EUR-Lex texts, grades its own evidence, re-queries when evidence is thin, drafts a cited answer, and has a verifier reject unsupported claims before you see them.
 
-Runs **100% free and local** by default (Ollama + local embeddings + embedded Qdrant). No API key required.
+## Two ways to run
 
-Also deploys as a **serverless public demo on AWS**: Lambda (container image, streaming function URL) with
-Amazon Bedrock as the LLM, defined as infrastructure as code and deployed from GitHub Actions.
-See [Deploy to AWS](docs/DEPLOY_AWS.md).
+| | **Fully local** (default) | **AWS: Lambda + Bedrock** |
+|---|---|---|
+| LLM | Ollama on your machine (e.g. `qwen2.5:7b`) | Amazon Bedrock (e.g. Gemma 3 12B) |
+| Search index, embeddings, reranker | Local | Local, inside the Lambda image |
+| Your questions leave the machine? | **No** | Sent to Bedrock, not stored |
+| Cost | Free | Lambda free tier + about $0.003 per question |
+| Setup | [Quickstart](#quickstart) | [Deploy to AWS](docs/DEPLOY_AWS.md) |
+
+Same code, same agent, same chat page: only `LLM_PROVIDER` changes. The page shows which mode is running.
 
 ---
 
@@ -67,8 +73,15 @@ lexagent ingest
 lexagent ask "Is a CV-screening tool high-risk under the AI Act?" --trace
 ```
 
-**Web UI:** `streamlit run app/streamlit_app.py`
-**REST API:** `lexagent serve`, then open http://127.0.0.1:8000/docs
+**Chat page:** `lexagent serve`, then open http://127.0.0.1:8000. It streams each agent step live, the same page as the AWS demo.
+**REST API:** http://127.0.0.1:8000/docs (`POST /ask`, `POST /ask/stream`)
+**Streamlit UI (alternative):** `streamlit run app/streamlit_app.py`
+
+**Use Bedrock from your laptop instead of Ollama** (needs an AWS profile with Bedrock access):
+
+```bash
+LLM_PROVIDER=bedrock BEDROCK_REGION=eu-west-1 LLM_MODEL=google.gemma-3-12b-it lexagent serve
+```
 
 > 💡 If `ingest` reports that EUR-Lex returned an unexpected page, open the URL it prints in your browser, save the page as `data/raw/<id>.html` (e.g. `data/raw/gdpr.html`) and run `lexagent ingest` again.
 

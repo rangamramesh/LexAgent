@@ -167,3 +167,26 @@ def test_stream_reports_agent_failure_in_band(client, monkeypatch):
     monkeypatch.setattr(api, "stream", boom)
     ev = _events(client.post("/ask/stream", json={"question": "anything?"}).text)
     assert ev[-1][0] == "error" and "bedrock" not in ev[-1][1]["message"]
+
+
+# ---------------- both run modes ----------------
+def test_chat_page_is_served_and_uses_same_origin_api(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert 'data-same-origin="1"' in r.text and "/ask/stream" in r.text
+
+
+def test_health_reports_local_mode_and_provider(client, monkeypatch):
+    monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    h = client.get("/health").json()
+    assert h["mode"] == "local" and h["provider"] and "model" in h
+
+
+def test_health_reports_aws_mode_on_lambda(client, monkeypatch):
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "lexagent-demo-fn")
+    assert client.get("/health").json()["mode"] == "aws"
+
+
+def test_no_rate_limit_by_default_for_local_use():
+    assert Settings(_env_file=None).rate_limit_per_minute == 0
+    assert Settings(_env_file=None).daily_question_cap == 0

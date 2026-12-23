@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # --- Public API (used when LexAgent runs as a hosted demo) ----------
     cors_origins: str = ""                 # comma-separated; empty = no CORS headers from the app
     max_question_chars: int = 500
-    rate_limit_per_minute: int = 5         # per client IP, per running instance
+    rate_limit_per_minute: int = 0         # per client IP, per instance; 0 = off (the AWS demo sets 5)
     daily_question_cap: int = 0            # 0 = unlimited; >0 needs a counter (DynamoDB table or in-memory)
     usage_table: str = ""                  # DynamoDB table for the daily cap; empty = in-memory counter
 
