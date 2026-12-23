@@ -42,7 +42,13 @@ class HybridRetriever:
 
     # ---------- construction ----------
     @classmethod
-    def build(cls, chunks: list[Chunk], s: Settings | None = None, in_memory: bool = False):
+    def build(cls, chunks: list[Chunk], s: Settings | None = None, in_memory: bool = False,
+              cache: dict[str, list[float]] | None = None):
+        """Embed and index `chunks`. `cache` ({text hash: vector}, see vector_cache) supplies vectors
+        for chunks whose text was embedded before; only the rest go through the model. The model is
+        loaded either way, because questions are embedded with it at query time."""
+        from . import vector_cache
+
         s = s or get_settings()
         emb = get_embedder(s)
         client = QdrantClient(":memory:") if in_memory else QdrantClient(path=str(s.qdrant_path))
@@ -51,7 +57,17 @@ class HybridRetriever:
         client.create_collection(
             s.collection, vectors_config=models.VectorParams(size=emb.dim, distance=models.Distance.COSINE)
         )
-        vectors = emb.embed([c.embed_text() for c in chunks])
+        texts = [c.embed_text() for c in chunks]
+        cache = cache or {}
+        vectors = [cache.get(vector_cache.text_hash(t)) for t in texts]
+        if any(v is not None and len(v) != emb.dim for v in vectors):
+            print("[lexagent] vector cache ignored: vector size differs from the model")
+            vectors = [None] * len(texts)
+        todo = [i for i, v in enumerate(vectors) if v is None]
+        if todo:
+            for i, v in zip(todo, emb.embed([texts[i] for i in todo])):
+                vectors[i] = v
+        print(f"  vectors: {len(texts) - len(todo)} reused from cache, {len(todo)} embedded")
         client.upload_points(
             s.collection,
             points=[
@@ -59,7 +75,9 @@ class HybridRetriever:
                 for c, v in zip(chunks, vectors)
             ],
         )
-        return cls(chunks, emb, client, s, _load_reranker(s))
+        r = cls(chunks, emb, client, s, _load_reranker(s))
+        r.vectors = vectors
+        return r
 
     @classmethod
     def load(cls, s: Settings | None = None):

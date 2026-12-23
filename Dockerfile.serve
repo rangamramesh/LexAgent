@@ -29,11 +29,14 @@ RUN pip install . boto3
 # Optional manual fallback: if EUR-Lex blocks the automated download, save the regulation pages
 # as deploy/raw/<id>.html (ai_act, gdpr, dsa) and they are used instead.
 COPY deploy/raw/ /opt/data/raw/
+# Saved embeddings (built by the build-index workflow). Chunks whose text is unchanged reuse them,
+# so the build skips the slow embedding step; anything new or changed is embedded as usual.
+COPY deploy/index/ /opt/vector-cache/
 
-# Build the index (downloads EUR-Lex texts + embedding model) and cache the reranker model.
-RUN lexagent ingest \
+# Build the index (downloads the embedding model, embeds only what the cache lacks) and cache the reranker model.
+RUN lexagent ingest --vectors /opt/vector-cache \
  && python -c "from lexagent.config import get_settings; from lexagent.retrieval.hybrid import _load_reranker; assert _load_reranker(get_settings())" \
- && rm -rf /root/.cache
+ && rm -rf /root/.cache /opt/vector-cache
 
 # Runtime: everything is read-only except /tmp, and nothing may be downloaded.
 ENV HF_HUB_OFFLINE=1 \

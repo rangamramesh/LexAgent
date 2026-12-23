@@ -1,4 +1,4 @@
-# Files not uploaded to Cloud Build (the image only needs the package, pyproject and deploy/raw).
+# Files not uploaded to Cloud Build (the image only needs the package, pyproject, deploy/raw and deploy/index).
 .git
 .github
 .venv

@@ -1,0 +1,41 @@
+name: build-index
+# Embeds the bundled law texts once and commits the vectors to deploy/index/, so image builds
+# reuse them instead of running the embedding model on every deploy.
+on:
+  push:
+    branches: [cloud-run-gemini]
+    paths:
+      - "deploy/raw/*.txt"
+      - "lexagent/ingest/chunker.py"
+      - "lexagent/ingest/sources.py"
+      - "lexagent/retrieval/embeddings.py"
+      - "lexagent/retrieval/vector_cache.py"
+      - "lexagent/config.py"
+      - ".github/workflows/build-index.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Embed the bundled texts
+        env:
+          DATA_DIR: build-data
+          USE_RERANKER: "false"
+        run: |
+          mkdir -p build-data/raw && cp deploy/raw/*.txt build-data/raw/
+          lexagent ingest --vectors deploy/index --save-vectors deploy/index
+          python -c "import json; m = json.load(open('deploy/index/manifest.json')); print(m['embedding_model'], m['dim'], m['count'])"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/index/vectors.npy deploy/index/manifest.json
+          git diff --cached --quiet || git commit -m "Update saved embeddings in deploy/index"
+          git pull --rebase -q && git push

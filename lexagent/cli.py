@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 import sys
 
 from .config import get_settings
@@ -11,6 +12,7 @@ from .config import get_settings
 def cmd_ingest(args) -> None:
     from .ingest.chunker import chunk_regulation, save_chunks
     from .ingest.download import download_all
+    from .retrieval import vector_cache
     from .retrieval.hybrid import HybridRetriever
 
     s = get_settings()
@@ -21,8 +23,12 @@ def cmd_ingest(args) -> None:
         print(f"  {reg:7s} {len(cs):5d} chunks  ({path})")
         chunks += cs
     save_chunks(chunks, s.chunks_path)
-    print(f"Embedding {len(chunks)} chunks with {s.embedding_model} ... (first run downloads the model)")
-    HybridRetriever.build(chunks, s)
+    cache = vector_cache.load(Path(args.vectors), s.embedding_model) if args.vectors else {}
+    print(f"Indexing {len(chunks)} chunks with {s.embedding_model} ... (first run downloads the model)")
+    r = HybridRetriever.build(chunks, s, cache=cache)
+    if args.save_vectors:
+        vector_cache.save(Path(args.save_vectors), s.embedding_model, [c.embed_text() for c in chunks], r.vectors)
+        print(f"Saved vectors to {args.save_vectors}/")
     print(f"Index ready in {s.data_dir}/")
 
 
@@ -53,6 +59,8 @@ def main(argv: list[str] | None = None) -> None:
     i = sub.add_parser("ingest", help="download EUR-Lex texts, chunk and index them")
     i.add_argument("--only", nargs="*", help="regulation ids, e.g. ai_act gdpr")
     i.add_argument("--force", action="store_true", help="re-download even if cached")
+    i.add_argument("--vectors", metavar="DIR", help="reuse saved vectors for unchanged chunks (e.g. deploy/index)")
+    i.add_argument("--save-vectors", metavar="DIR", help="save all vectors to DIR for later --vectors runs")
     i.set_defaults(fn=cmd_ingest)
 
     a = sub.add_parser("ask", help="ask a question")
