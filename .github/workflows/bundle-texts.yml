@@ -1,0 +1,30 @@
+name: bundle-texts
+# Downloads the official AI Act, GDPR and DSA texts (EUR-Lex, falling back to CELLAR) and commits
+# them as deploy/raw/<id>.txt, so image builds in any cloud work without reaching EU servers.
+on:
+  push:
+    branches: [cloud-run-gemini]
+    paths: [".github/workflows/bundle-texts.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Download the regulation texts
+        run: |
+          python -c "from pathlib import Path; from lexagent.ingest.download import download_all; [print(p, p.stat().st_size) for p in download_all(Path('deploy/raw'), force=True)]"
+          grep -c '^Article ' deploy/raw/*.txt
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/raw/*.txt
+          git diff --cached --quiet || git commit -m "Bundle official regulation texts (AI Act, GDPR, DSA) for offline image builds"
+          git push
