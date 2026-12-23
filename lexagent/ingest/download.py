@@ -1,7 +1,11 @@
-"""Download the official regulation texts from EUR-Lex and save them as plain text.
+"""Download the official regulation texts and save them as plain text.
 
-If EUR-Lex blocks the automated request, save the page from your browser as
-`data/raw/<id>.html` (e.g. data/raw/gdpr.html) and re-run `lexagent ingest`.
+Sources, in order:
+1. a manually saved page `data/raw/<id>.html` (if present),
+2. EUR-Lex,
+3. the EU Publications Office's CELLAR repository (same official text, meant for programmatic
+   access). EUR-Lex often answers automated requests from cloud servers (e.g. CI) with a bot
+   challenge page; CELLAR is the fallback that makes unattended builds work.
 """
 from __future__ import annotations
 
@@ -38,20 +42,61 @@ def download(source: Source, out_dir: Path, force: bool = False) -> Path:
     if path.exists() and not force:
         return path
     if manual.exists():
-        html = manual.read_text(encoding="utf-8", errors="ignore")
+        candidates = [("saved page", lambda: manual.read_text(encoding="utf-8", errors="ignore"))]
     else:
-        r = httpx.get(source.url, timeout=120, follow_redirects=True,
-                      headers={"User-Agent": "Mozilla/5.0 (LexAgent research project)"})
-        r.raise_for_status()
-        html = r.text
-    text = html_to_text(html)
-    if not re.search(r"^Article 1$", text, flags=re.M):
-        raise RuntimeError(
-            f"EUR-Lex returned an unexpected page for {source.id}. Open {source.url} in your browser, "
-            f"save it as {manual}, and re-run `lexagent ingest`."
-        )
-    path.write_text(text, encoding="utf-8")
-    return path
+        candidates = [("EUR-Lex", lambda: _get(source.url)), ("CELLAR", lambda: _cellar(source.celex))]
+    problems = []
+    for name, fetch in candidates:
+        try:
+            text = html_to_text(fetch())
+        except httpx.HTTPError as e:
+            problems.append(f"{name}: {e}")
+            continue
+        if _looks_like_act(text):
+            path.write_text(text, encoding="utf-8")
+            return path
+        problems.append(f"{name}: unexpected page")
+    raise RuntimeError(
+        f"Could not get the text of {source.id} ({'; '.join(problems)}). Open {source.url} in your browser, "
+        f"save it as {manual}, and re-run `lexagent ingest`."
+    )
+
+
+UA = {"User-Agent": "Mozilla/5.0 (LexAgent research project)"}
+CELLAR_URL = "https://publications.europa.eu/resource/celex/{celex}"
+CELLAR_FORMATS = ["application/xhtml+xml", "text/html"]
+
+
+def _looks_like_act(text: str) -> bool:
+    return bool(re.search(r"^Article 1$", text, flags=re.M))
+
+
+def _get(url: str, **headers: str) -> str:
+    r = httpx.get(url, timeout=120, follow_redirects=True, headers={**UA, **headers})
+    r.raise_for_status()
+    return r.text
+
+
+def _cellar(celex: str) -> str:
+    """English (X)HTML of an act from CELLAR, the Publications Office's content repository.
+    CELLAR content-negotiates on Accept / Accept-Language and redirects to the document;
+    when an act has several files it answers 300 with a list of links instead."""
+    last: Exception | None = None
+    for fmt in CELLAR_FORMATS:
+        try:
+            r = httpx.get(CELLAR_URL.format(celex=celex), timeout=120, follow_redirects=True,
+                          headers={**UA, "Accept": fmt, "Accept-Language": "eng"})
+            if r.status_code == 300:
+                links = re.findall(r'href="([^"]+)"', r.text)
+                links = [l for l in links if re.search(r"\.(x?html?)$", l)] or links
+                if not links:
+                    raise httpx.HTTPError("CELLAR returned 300 without links")
+                return _get(str(r.url.join(links[0])))
+            r.raise_for_status()
+            return r.text
+        except httpx.HTTPError as e:
+            last = e
+    raise last or httpx.HTTPError("CELLAR request failed")
 
 
 def download_all(out_dir: Path, ids: list[str] | None = None, force: bool = False) -> list[Path]:
