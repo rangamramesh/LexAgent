@@ -54,5 +54,14 @@ def test_clear_error_when_every_source_fails(tmp_path, monkeypatch):
     monkeypatch.setattr(dl.httpx, "get", fake_get([
         ("https://", lambda u, kw: Resp(u, 200, CHALLENGE)),
     ], []))
-    with pytest.raises(RuntimeError, match=r"EUR-Lex: unexpected page; CELLAR: unexpected page.*save it as"):
+    with pytest.raises(RuntimeError, match=r"EUR-Lex: unexpected page.*CELLAR: unexpected page.*save it as"):
         dl.download(SOURCES["gdpr"], tmp_path)
+
+
+def test_non_breaking_space_in_article_heading_is_accepted(tmp_path, monkeypatch):
+    nbsp_act = ACT.replace("Article 1", "Article\u00a01")
+    monkeypatch.setattr(dl.httpx, "get", fake_get([
+        ("https://eur-lex.europa.eu", lambda u, kw: Resp(u, 200, nbsp_act)),
+    ], []))
+    text = dl.download(SOURCES["gdpr"], tmp_path).read_text()
+    assert "Article 1" in text and "\u00a0" not in text

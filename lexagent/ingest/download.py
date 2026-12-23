@@ -24,7 +24,8 @@ def html_to_text(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "nav", "header", "footer"]):
         tag.decompose()
-    lines = [ln.strip() for ln in soup.get_text("\n").splitlines() if ln.strip()]
+    text = soup.get_text("\n").replace("\u00a0", " ").replace("\u202f", " ")  # OJ XHTML uses non-breaking spaces
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     # EUR-Lex puts list markers ("1.", "(a)", "(12)") in their own table cell; glue them to their text.
     out: list[str] = []
     for ln in lines:
@@ -55,7 +56,8 @@ def download(source: Source, out_dir: Path, force: bool = False) -> Path:
         if _looks_like_act(text):
             path.write_text(text, encoding="utf-8")
             return path
-        problems.append(f"{name}: unexpected page")
+        preview = " ".join(text.split())[:160]
+        problems.append(f"{name}: unexpected page [{len(text)} chars: {preview!r}]")
     raise RuntimeError(
         f"Could not get the text of {source.id} ({'; '.join(problems)}). Open {source.url} in your browser, "
         f"save it as {manual}, and re-run `lexagent ingest`."
@@ -68,7 +70,7 @@ CELLAR_FORMATS = ["application/xhtml+xml", "text/html"]
 
 
 def _looks_like_act(text: str) -> bool:
-    return bool(re.search(r"^Article 1$", text, flags=re.M))
+    return bool(re.search(r"^Article\s+1\s*$", text, flags=re.M))
 
 
 def _get(url: str, **headers: str) -> str:
