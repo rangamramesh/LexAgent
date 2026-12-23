@@ -4,10 +4,20 @@
 
 Ask *"We're building a CV-screening tool. What do the AI Act and GDPR require?"* and LexAgent plans sub-questions, searches the official EUR-Lex texts, grades its own evidence, re-queries when evidence is thin, drafts a cited answer, and has a verifier reject unsupported claims before you see them.
 
-## Two ways to run
+## Ways to run
 
-| | **Fully local** (default) | **AWS: Lambda + Bedrock** |
-|---|---|---|
+| | **Fully local** (default) | **Google Cloud Run + Gemini** | **AWS Lambda + Bedrock** |
+|---|---|---|---|
+| LLM | Ollama on your machine (e.g. `qwen2.5:7b`) | Gemini API (e.g. `gemini-3.5-flash-lite`) | Amazon Bedrock (e.g. Gemma 3 12B) |
+| Search index, embeddings, reranker | Local | Inside the container | Inside the container |
+| Your questions leave the machine? | **No** | Sent to Gemini (free tier may use them to improve Google products) | Sent to Bedrock, not stored |
+| Cost | Free | Free tiers | Lambda free tier + about $0.003 per question |
+| Setup | [Quickstart](#quickstart) | [Deploy to Cloud Run](docs/DEPLOY_GCP.md) | [Deploy to Cloud Run](docs/DEPLOY_GCP.md) | Cloud Run + Gemini: one script in Cloud Shell, cost, privacy, troubleshooting |
+| [Deploy to AWS](docs/DEPLOY_AWS.md) |
+
+Same code, same agent, same chat page: only `LLM_PROVIDER` changes. The page shows which mode is running.
+
+---|---|---|
 | LLM | Ollama on your machine (e.g. `qwen2.5:7b`) | Amazon Bedrock (e.g. Gemma 3 12B) |
 | Search index, embeddings, reranker | Local | Local, inside the Lambda image |
 | Your questions leave the machine? | **No** | Sent to Bedrock, not stored |
@@ -77,7 +87,13 @@ lexagent ask "Is a CV-screening tool high-risk under the AI Act?" --trace
 **REST API:** http://127.0.0.1:8000/docs (`POST /ask`, `POST /ask/stream`)
 **Streamlit UI (alternative):** `streamlit run app/streamlit_app.py`
 
-**Use Bedrock from your laptop instead of Ollama** (needs an AWS profile with Bedrock access):
+**Use a cloud model from your laptop instead of Ollama:**
+
+```bash
+LLM_PROVIDER=gemini GEMINI_API_KEY=... LLM_MODEL=gemini-3.5-flash-lite lexagent serve
+```
+
+or Bedrock (needs an AWS profile with Bedrock access):
 
 ```bash
 LLM_PROVIDER=bedrock BEDROCK_REGION=eu-west-1 LLM_MODEL=google.gemma-3-12b-it lexagent serve
@@ -121,7 +137,7 @@ lexagent/
 ├── ingest/        # EUR-Lex download + article-aware chunker
 ├── retrieval/     # embeddings, hybrid retriever (Qdrant + BM25 + RRF + rerank)
 ├── agent/         # LangGraph nodes, prompts, state, tools
-├── llm.py         # Ollama / Anthropic / Bedrock / fake providers
+├── llm.py         # Ollama / Gemini / Bedrock / Anthropic / fake providers
 ├── naive.py       # baseline for evals
 ├── api.py         # FastAPI
 └── cli.py         # `lexagent ingest | ask | serve`

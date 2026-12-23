@@ -1,4 +1,4 @@
-"""Thin LLM abstraction: Ollama (free/local), Anthropic (API), or a scripted fake for tests."""
+"""Thin LLM abstraction: Ollama (free/local), Gemini, Bedrock, Anthropic, or a scripted fake for tests."""
 from __future__ import annotations
 
 import json
@@ -110,6 +110,48 @@ class BedrockLLM:
         return "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
 
 
+class GeminiLLM:
+    """Google Gemini API (generateContent over REST, API key in a header).
+
+    JSON steps use responseMimeType=application/json, so the model returns a bare object.
+    Free-tier keys have low per-minute limits and one LexAgent question makes several calls,
+    so 429/503 responses are retried with backoff instead of failing the whole question.
+    """
+
+    RETRY_STATUS = {429, 500, 503}
+
+    def __init__(self, s: Settings, client: httpx.Client | None = None, sleep: Callable[[float], None] | None = None):
+        if not s.gemini_api_key:
+            raise RuntimeError("LLM_PROVIDER=gemini needs GEMINI_API_KEY (create one at https://aistudio.google.com/apikey).")
+        self.s = s
+        self.client = client or httpx.Client(base_url=s.gemini_base_url, timeout=s.llm_timeout)
+        import time
+        self.sleep = sleep or time.sleep
+
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str:
+        model = self.s.fast_model if fast else self.s.llm_model
+        gen: dict[str, Any] = {"temperature": self.s.llm_temperature, "maxOutputTokens": self.s.llm_max_tokens}
+        if json_mode:
+            gen["responseMimeType"] = "application/json"
+        body = {"systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": user}]}],
+                "generationConfig": gen}
+        delay = 2.0
+        for attempt in range(4):
+            r = self.client.post(f"/models/{model}:generateContent", json=body,
+                                 headers={"x-goog-api-key": self.s.gemini_api_key})
+            if r.status_code not in self.RETRY_STATUS or attempt == 3:
+                break
+            self.sleep(delay)
+            delay *= 2
+        r.raise_for_status()
+        cands = r.json().get("candidates") or []
+        if not cands:      # blocked prompt: let the agent fall back to its safe defaults
+            return ""
+        parts = (cands[0].get("content") or {}).get("parts") or []
+        return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+
 class FakeLLM:
     """Deterministic LLM for tests: `handler(system, user, json_mode)` returns the reply."""
 
@@ -130,6 +172,8 @@ def get_llm(s: Settings | None = None) -> LLM:
         return AnthropicLLM(s)
     if s.llm_provider == "bedrock":
         return BedrockLLM(s)
+    if s.llm_provider == "gemini":
+        return GeminiLLM(s)
     raise ValueError(f"Unknown LLM_PROVIDER {s.llm_provider!r}")
 
 

@@ -1,0 +1,52 @@
+name: server-image
+# Builds the hosted-demo image (Cloud Run / Lambda) and smoke-tests it the way those platforms
+# run it: read-only file system, non-root user, only /tmp writable, no network for models,
+# and the port taken from $PORT (Cloud Run). Needs no cloud account.
+on:
+  push:
+    branches: [cloud-run-gemini, aws-lambda-bedrock, main]
+    paths: ["Dockerfile.serve", "lexagent/**", "pyproject.toml", "deploy/**", ".github/workflows/server-image.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f Dockerfile.serve -t lexagent-server .
+
+      - name: Image size
+        run: |
+          docker image inspect lexagent-server --format '{{.Size}}' | awk '{printf "Image size: %.0f MB\n", $1/1024/1024}'
+
+      - name: Retrieval works offline on a read-only file system
+        run: |
+          docker run --rm --read-only --tmpfs /tmp --user 1000:1000 --network none lexagent-server \
+            python -c "
+          from lexagent.retrieval.hybrid import HybridRetriever
+          r = HybridRetriever.load()
+          print(len(r.chunks), 'chunks indexed')
+          hits = r.search('Is an AI system used to screen job applicants high-risk?')
+          for h in hits[:3]: print(' ', h.chunk.citation)
+          assert r.reranker is not None, 'reranker missing from image'
+          assert any(h.chunk.regulation == 'ai_act' for h in hits)
+          assert r.search('Art. 22 GDPR automated decisions')[0].chunk.citation.startswith('GDPR, Art. 22')
+          "
+
+      - name: API starts on Cloud Run's $PORT and answers /health
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp --user 1000:1000 -p 8000:8080 \
+            -e PORT=8080 -e K_SERVICE=lexagent lexagent-server
+          for _ in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf localhost:8000/health | tee health.json
+          grep -q '"mode":"gcp"' health.json
+          curl -sf localhost:8000/ -o page.html
+          grep -q 'data-same-origin' page.html
+          # limits are enforced before any model call
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/ask/stream \
+            -H 'content-type: application/json' -d "{\"question\": \"$(printf 'x%.0s' $(seq 1 600))\"}")" = 413
+          docker logs api
+          docker rm -f api

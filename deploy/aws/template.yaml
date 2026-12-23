@@ -103,7 +103,7 @@ Resources:
           AllowHeaders: [content-type]
           MaxAge: 3600
     Metadata:
-      Dockerfile: Dockerfile.lambda
+      Dockerfile: Dockerfile.serve
       DockerContext: ../..
       DockerTag: latest
 

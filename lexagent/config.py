@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
 
     # --- LLM -----------------------------------------------------------
-    # "ollama" (free, local, default) | "anthropic" (needs API credits) | "bedrock" (AWS) | "fake" (tests)
+    # "ollama" (free, local, default) | "gemini" (Google) | "bedrock" (AWS) | "anthropic" | "fake" (tests)
     llm_provider: str = "ollama"
     llm_model: str = "qwen2.5:7b"          # used for answer synthesis
     llm_fast_model: str = ""               # used for routing/grading; falls back to llm_model
@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 2048
     # Amazon Bedrock: credentials come from the environment (Lambda role, AWS profile), never from config.
     bedrock_region: str = ""               # empty = AWS_REGION of the runtime
+    # Google Gemini API (AI Studio key). For the free tier, create the key in a Google Cloud
+    # project WITHOUT billing; keys from billing-enabled projects are charged as paid tier.
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
     # --- Public API (used when LexAgent runs as a hosted demo) ----------
     cors_origins: str = ""                 # comma-separated; empty = no CORS headers from the app

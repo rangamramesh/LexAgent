@@ -77,6 +77,14 @@ def _check(req: AskRequest, request: Request) -> str:
 WEB_PAGE = Path(__file__).parent / "web" / "index.html"
 
 
+def _mode() -> str:
+    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return "aws"
+    if os.environ.get("K_SERVICE"):      # set by Google Cloud Run
+        return "gcp"
+    return "local"
+
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def chat_page():
     return WEB_PAGE.read_text(encoding="utf-8")
@@ -86,7 +94,7 @@ def chat_page():
 def health():
     s = get_settings()
     return {"status": "ok", "version": __version__,
-            "mode": "aws" if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else "local",
+            "mode": _mode(),
             "provider": s.llm_provider, "model": s.llm_model}
 
 

@@ -283,15 +283,17 @@ $("ask").addEventListener("submit", e => {
 if (!api) { $("offline").hidden = false; $("go").disabled = true; }
 
 // Show which way LexAgent is running: fully local (Ollama) or hosted (AWS Bedrock).
-const PROVIDERS = {ollama: "Ollama", bedrock: "Amazon Bedrock", anthropic: "Anthropic API"};
+const PROVIDERS = {ollama: "Ollama", gemini: "Google Gemini", bedrock: "Amazon Bedrock", anthropic: "Anthropic API"};
+const WHERE = {aws: "AWS Lambda", gcp: "Google Cloud Run", local: "Local"};
 const PRIVACY = {
   ollama: "Running fully locally: your questions never leave this machine.",
+  gemini: "Questions are sent to Google's Gemini API (free tier), which may use them to improve Google products. Please don't enter personal data.",
   bedrock: "Questions are sent to Amazon Bedrock to write the answer; LexAgent doesn't store them.",
   anthropic: "Questions are sent to the Anthropic API to write the answer; LexAgent doesn't store them.",
 };
 if (api) fetch(`${api.replace(/\/$/, "")}/health`).then(r => r.json()).then(h => {
   if (!h.provider) return;
-  const where = h.mode === "aws" ? "AWS Lambda" : "Local";
+  const where = WHERE[h.mode] || h.mode;
   $("mode").textContent = `${where} · ${PROVIDERS[h.provider] || h.provider} · ${h.model}`;
   $("mode").hidden = false;
   $("privacy").textContent = PRIVACY[h.provider] || "";

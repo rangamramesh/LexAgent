@@ -1,0 +1,11 @@
+# Builds the LexAgent server image in Google Cloud Build and pushes it to Artifact Registry.
+# Used by deploy/gcp/deploy.sh; _IMAGE is passed in by the script.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.serve", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _IMAGE: ""
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

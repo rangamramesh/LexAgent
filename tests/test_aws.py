@@ -178,6 +178,7 @@ def test_chat_page_is_served_and_uses_same_origin_api(client):
 
 def test_health_reports_local_mode_and_provider(client, monkeypatch):
     monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    monkeypatch.delenv("K_SERVICE", raising=False)
     h = client.get("/health").json()
     assert h["mode"] == "local" and h["provider"] and "model" in h
 
@@ -190,3 +191,9 @@ def test_health_reports_aws_mode_on_lambda(client, monkeypatch):
 def test_no_rate_limit_by_default_for_local_use():
     assert Settings(_env_file=None).rate_limit_per_minute == 0
     assert Settings(_env_file=None).daily_question_cap == 0
+
+
+def test_health_reports_cloud_run_mode(client, monkeypatch):
+    monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    monkeypatch.setenv("K_SERVICE", "lexagent")
+    assert client.get("/health").json()["mode"] == "gcp"

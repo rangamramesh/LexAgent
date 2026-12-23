@@ -1,11 +1,14 @@
-# LexAgent API for AWS Lambda (container image), with Amazon Bedrock as the LLM.
+# LexAgent server image for the hosted demo: Google Cloud Run (Gemini) or AWS Lambda (Bedrock).
 #
 # The regulation index and the ONNX embedding/reranker models are built INTO the image,
 # so a cold start only loads files: no downloads, no ingest at runtime.
-# Lambda Web Adapter runs the unchanged FastAPI app and streams responses (SSE).
+# - Cloud Run sets $PORT and runs the container as-is.
+# - On AWS Lambda, the Lambda Web Adapter (an extension, inactive elsewhere) runs the
+#   unchanged FastAPI app and streams responses (SSE).
+# Choose the LLM at deploy time with LLM_PROVIDER (gemini | bedrock | ...).
 #
-#   docker build -f Dockerfile.lambda -t lexagent-lambda .
-#   docker run --read-only --tmpfs /tmp -p 8000:8000 -e LLM_PROVIDER=bedrock ... lexagent-lambda
+#   docker build -f Dockerfile.serve -t lexagent-server .
+#   docker run --read-only --tmpfs /tmp -p 8000:8000 -e LLM_PROVIDER=gemini -e GEMINI_API_KEY=... lexagent-server
 FROM public.ecr.aws/docker/library/python:3.12-slim
 
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.0.1 /lambda-adapter /opt/extensions/lambda-adapter
@@ -35,7 +38,6 @@ RUN lexagent ingest \
 # Runtime: everything is read-only except /tmp, and nothing may be downloaded.
 ENV HF_HUB_OFFLINE=1 \
     HF_HOME=/tmp/hf \
-    HOME=/tmp \
-    LLM_PROVIDER=bedrock
+    HOME=/tmp
 
-CMD ["uvicorn", "lexagent.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn lexagent.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
