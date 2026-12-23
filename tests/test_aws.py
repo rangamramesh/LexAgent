@@ -197,3 +197,15 @@ def test_health_reports_cloud_run_mode(client, monkeypatch):
     monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
     monkeypatch.setenv("K_SERVICE", "lexagent")
     assert client.get("/health").json()["mode"] == "gcp"
+
+
+def test_shared_graph_is_built_only_once(monkeypatch):
+    """Regression: setdefault(..., build_graph()) rebuilt the graph (and reopened the embedded
+    Qdrant index, which allows one client) on every request after the first."""
+    from lexagent.agent import graph as g
+    calls = []
+    monkeypatch.setattr(g, "_cached", {})
+    monkeypatch.setattr(g, "build_graph", lambda: calls.append(1) or object())
+    first = g._graph()
+    assert g._graph() is first and g._graph() is first
+    assert len(calls) == 1

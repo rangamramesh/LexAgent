@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import threading
 from typing import Any, Iterator
 
 from langgraph.graph import END, START, StateGraph
@@ -174,8 +175,18 @@ def build_graph(llm: LLM | None = None, retriever: HybridRetriever | None = None
     return LexAgent(llm or get_llm(s), retriever or HybridRetriever.load(s), s).build()
 
 
+_build_lock = threading.Lock()
+
+
 def _graph(graph=None):
-    return graph if graph is not None else _cached.setdefault("graph", build_graph())
+    """The shared agent graph, built once. The lock matters on a server: two first requests
+    arriving together must not both open the embedded Qdrant index (it allows one client)."""
+    if graph is not None:
+        return graph
+    with _build_lock:
+        if "graph" not in _cached:
+            _cached["graph"] = build_graph()
+        return _cached["graph"]
 
 
 def run(question: str, graph=None) -> AgentState:

@@ -9,6 +9,7 @@ POST /ask/stream    streams Server-Sent Events: one `step` event per agent node,
 from __future__ import annotations
 
 import json
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -22,6 +23,8 @@ from . import __version__
 from .agent import run, stream
 from .config import get_settings
 from .limits import DailyCap, RateLimiter
+
+log = logging.getLogger("lexagent.api")
 
 app = FastAPI(title="LexAgent", version=__version__,
               description="Self-correcting agentic RAG for EU AI Act, GDPR & DSA questions.")
@@ -123,6 +126,7 @@ def ask_stream(req: AskRequest, request: Request):
             for kind, data in stream(q):
                 yield _sse(kind, data)
         except Exception as e:  # the HTTP status is already sent; report the failure in-band
+            log.exception("Agent failed on /ask/stream")   # full traceback in the server logs
             yield _sse("error", {"message": "The agent failed to answer. Please try again.",
                                  "detail": type(e).__name__})
 
