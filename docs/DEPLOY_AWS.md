@@ -21,7 +21,7 @@ by the [`deploy-aws`](../.github/workflows/deploy-aws.yml) GitHub Actions workfl
 | Part | Cost for a portfolio demo |
 |---|---|
 | Lambda | Covered by the always-free tier (1M requests and 400,000 GB-seconds per month) |
-| Bedrock (Claude Haiku 5.5) | Pay per token, roughly $0.003 per question |
+| Bedrock (Gemma 3 12B) | Pay per token, roughly $0.003 per question |
 | DynamoDB, ECR image storage, logs | Cents per month |
 
 The daily cap (default 200 questions) bounds the worst case. Add your email as `BUDGET_EMAIL` to get an
@@ -34,12 +34,13 @@ All steps use the **Europe (Ireland) `eu-west-1`** region. Select it in the top-
 ### 1. Check model access in Bedrock
 
 1. Open **Amazon Bedrock** in the console.
-2. Open the model catalog, find **Claude Haiku 5.5** (Anthropic) and open it in the playground.
-3. Ask it anything. If the console asks you to request or enable access, to accept the model's terms,
-   or (first time using Anthropic models) to describe your use case, do that and wait until it's available.
+2. Open the model catalog, find **Gemma 3 12B IT** and open it in the playground.
+3. Ask it anything. If the console asks you to request or enable access, or to accept the model's
+   terms, do that and wait until it's available.
 
-The demo calls it through the `eu.anthropic.claude-haiku-5-5` cross-Region inference profile, which keeps
-requests inside EU Regions. Any other Bedrock model works too: set the `ANSWER_MODEL` / `FAST_MODEL` variables.
+Any other Bedrock model works too: set the `ANSWER_MODEL` / `FAST_MODEL` variables, for example
+`eu.anthropic.claude-haiku-5-5` (Claude Haiku 5.5 through the EU cross-Region inference profile),
+which is more reliable for the agent's JSON steps at a similar price.
 
 ### 2. Let GitHub deploy to your account (no AWS keys stored)
 

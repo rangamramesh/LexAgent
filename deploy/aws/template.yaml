@@ -12,13 +12,13 @@ Parameters:
     Description: Web page allowed to call the API from a browser (CORS).
   AnswerModel:
     Type: String
-    Default: eu.anthropic.claude-haiku-5-5
+    Default: google.gemma-3-12b-it
     Description: >
       Bedrock model or inference profile ID that writes the final cited answer.
       The eu. profile keeps requests inside EU Regions.
   FastModel:
     Type: String
-    Default: eu.anthropic.claude-haiku-5-5
+    Default: google.gemma-3-12b-it
     Description: Bedrock model or inference profile ID for routing, grading, rewriting and verifying.
   DailyQuestionCap:
     Type: Number

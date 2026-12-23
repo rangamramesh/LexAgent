@@ -48,8 +48,8 @@ jobs:
             --parameter-overrides \
               "BudgetEmail=${{ vars.BUDGET_EMAIL }}" \
               "AllowedOrigin=${{ vars.ALLOWED_ORIGIN || 'https://rangamramesh.github.io' }}" \
-              "AnswerModel=${{ vars.ANSWER_MODEL || 'eu.anthropic.claude-haiku-5-5' }}" \
-              "FastModel=${{ vars.FAST_MODEL || 'eu.anthropic.claude-haiku-5-5' }}" \
+              "AnswerModel=${{ vars.ANSWER_MODEL || 'google.gemma-3-12b-it' }}" \
+              "FastModel=${{ vars.FAST_MODEL || 'google.gemma-3-12b-it' }}" \
               "DailyQuestionCap=${{ vars.DAILY_QUESTION_CAP || '200' }}"
 
       - name: API address

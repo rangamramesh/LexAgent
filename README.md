@@ -8,7 +8,7 @@ Ask *"We're building a CV-screening tool. What do the AI Act and GDPR require?"*
 
 | | **Fully local** (default) | **AWS: Lambda + Bedrock** |
 |---|---|---|
-| LLM | Ollama on your machine (e.g. `qwen2.5:7b`) | Amazon Bedrock (e.g. Claude Haiku 5.5) |
+| LLM | Ollama on your machine (e.g. `qwen2.5:7b`) | Amazon Bedrock (e.g. Gemma 3 12B) |
 | Search index, embeddings, reranker | Local | Local, inside the Lambda image |
 | Your questions leave the machine? | **No** | Sent to Bedrock, not stored |
 | Cost | Free | Lambda free tier + about $0.003 per question |
@@ -80,7 +80,7 @@ lexagent ask "Is a CV-screening tool high-risk under the AI Act?" --trace
 **Use Bedrock from your laptop instead of Ollama** (needs an AWS profile with Bedrock access):
 
 ```bash
-LLM_PROVIDER=bedrock BEDROCK_REGION=eu-west-1 LLM_MODEL=eu.anthropic.claude-haiku-5-5 lexagent serve
+LLM_PROVIDER=bedrock BEDROCK_REGION=eu-west-1 LLM_MODEL=google.gemma-3-12b-it lexagent serve
 ```
 
 > 💡 If `ingest` reports that EUR-Lex returned an unexpected page, open the URL it prints in your browser, save the page as `data/raw/<id>.html` (e.g. `data/raw/gdpr.html`) and run `lexagent ingest` again.
