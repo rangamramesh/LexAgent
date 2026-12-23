@@ -90,6 +90,7 @@ questions) and **latency**, and writes a ready-to-paste table to `evals/results/
 
 | Guide | What's inside |
 |---|---|
+| 🎓 **[Learn: step-by-step course](learn/README.md)** | 12 lessons from Python basics to agentic AI, using this repo: concepts, code walkthroughs, offline exercises, interview questions and next-step projects |
 | [Architecture](docs/ARCHITECTURE.md) | Project structure, ingestion and agent flow diagrams, hybrid retrieval, state, a request step by step, configuration |
 | [Glossary](docs/GLOSSARY.md) | RAG, agentic, retrieval, LangGraph, evaluation and EU regulation terms, each linked to the code |
 | [Design notes](docs/DESIGN_NOTES.md) | Design decisions and trade-offs, design FAQ, production roadmap, known limitations and key parameters |
