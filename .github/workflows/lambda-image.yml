@@ -1,0 +1,49 @@
+name: lambda-image
+# Builds the AWS Lambda container image and smoke-tests it the way Lambda runs it:
+# read-only file system, non-root user, only /tmp writable, no network for models.
+# Needs no AWS account, so it runs on every push to the deploy branch and on PRs.
+on:
+  push:
+    branches: [aws-lambda-bedrock]
+    paths: ["Dockerfile.lambda", "lexagent/**", "pyproject.toml", "deploy/**", ".github/workflows/lambda-image.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f Dockerfile.lambda -t lexagent-lambda .
+
+      - name: Image size
+        run: |
+          docker image inspect lexagent-lambda --format '{{.Size}}' | awk '{printf "Image size: %.0f MB\n", $1/1024/1024}'
+
+      - name: Retrieval works offline on a read-only file system
+        run: |
+          docker run --rm --read-only --tmpfs /tmp --user 1000:1000 --network none lexagent-lambda \
+            python -c "
+          from lexagent.retrieval.hybrid import HybridRetriever
+          r = HybridRetriever.load()
+          print(len(r.chunks), 'chunks indexed')
+          hits = r.search('Is an AI system used to screen job applicants high-risk?')
+          for h in hits[:3]: print(' ', h.chunk.citation)
+          assert r.reranker is not None, 'reranker missing from image'
+          assert any(h.chunk.regulation == 'ai_act' for h in hits)
+          assert r.search('Art. 22 GDPR automated decisions')[0].chunk.citation.startswith('GDPR, Art. 22')
+          "
+
+      - name: API starts and answers /health under Lambda-like conditions
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp --user 1000:1000 -p 8000:8000 \
+            -e AWS_REGION=eu-west-1 lexagent-lambda
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf localhost:8000/health
+          # limits are enforced before any model call
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/ask/stream \
+            -H 'content-type: application/json' -d "{\"question\": \"$(printf 'x%.0s' $(seq 1 600))\"}")" = 413
+          docker logs api
+          docker rm -f api

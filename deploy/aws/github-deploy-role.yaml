@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  One-time setup: lets GitHub Actions in your LexAgent repository deploy the demo to this
+  AWS account using short-lived OIDC credentials (no AWS keys stored in GitHub).
+  Create this stack once in the AWS console, then copy the RoleArn output into the
+  GitHub secret AWS_DEPLOY_ROLE_ARN.
+
+Parameters:
+  GitHubRepo:
+    Type: String
+    Default: rangamramesh/LexAgent
+    Description: owner/repo that may deploy.
+  DeployBranch:
+    Type: String
+    Default: aws-lambda-bedrock
+    Description: Only workflows running on this branch can use the role.
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Set to false if this account already has the GitHub OIDC provider (token.actions.githubusercontent.com).
+  StackPrefix:
+    Type: String
+    Default: lexagent-demo
+    Description: Name of the app stack the role may manage (IAM rights are limited to it).
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: lexagent-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/${DeployBranch}
+      # PowerUserAccess covers CloudFormation, ECR, Lambda, DynamoDB, S3, Budgets and logs,
+      # but no IAM. The inline policy adds only the IAM actions SAM needs, and only for
+      # roles that belong to the demo stack.
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/PowerUserAccess
+      Policies:
+        - PolicyName: manage-demo-stack-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:PassRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${StackPrefix}-*
+
+Outputs:
+  RoleArn:
+    Description: Put this value into the GitHub secret AWS_DEPLOY_ROLE_ARN.
+    Value: !GetAtt DeployRole.Arn

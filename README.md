@@ -6,6 +6,10 @@ Ask *"We're building a CV-screening tool. What do the AI Act and GDPR require?"*
 
 Runs **100% free and local** by default (Ollama + local embeddings + embedded Qdrant). No API key required.
 
+Also deploys as a **serverless public demo on AWS**: Lambda (container image, streaming function URL) with
+Amazon Bedrock as the LLM, defined as infrastructure as code and deployed from GitHub Actions.
+See [Deploy to AWS](docs/DEPLOY_AWS.md).
+
 ---
 
 ## Why "agentic"?
@@ -93,6 +97,7 @@ questions) and **latency**, and writes a ready-to-paste table to `evals/results/
 | [Architecture](docs/ARCHITECTURE.md) | Project structure, ingestion and agent flow diagrams, hybrid retrieval, state, a request step by step, configuration |
 | [Glossary](docs/GLOSSARY.md) | RAG, agentic, retrieval, LangGraph, evaluation and EU regulation terms, each linked to the code |
 | [Design notes](docs/DESIGN_NOTES.md) | Design decisions and trade-offs, design FAQ, production roadmap, known limitations and key parameters |
+| [Deploy to AWS](docs/DEPLOY_AWS.md) | Lambda + Bedrock architecture, cost, one-time setup, deploy and troubleshooting |
 
 ---
 
@@ -103,7 +108,7 @@ lexagent/
 ├── ingest/        # EUR-Lex download + article-aware chunker
 ├── retrieval/     # embeddings, hybrid retriever (Qdrant + BM25 + RRF + rerank)
 ├── agent/         # LangGraph nodes, prompts, state, tools
-├── llm.py         # Ollama / Anthropic / fake providers
+├── llm.py         # Ollama / Anthropic / Bedrock / fake providers
 ├── naive.py       # baseline for evals
 ├── api.py         # FastAPI
 └── cli.py         # `lexagent ingest | ask | serve`

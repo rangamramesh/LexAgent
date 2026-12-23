@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
 
     # --- LLM -----------------------------------------------------------
-    # "ollama" (free, local, default) | "anthropic" (needs API credits) | "fake" (tests)
+    # "ollama" (free, local, default) | "anthropic" (needs API credits) | "bedrock" (AWS) | "fake" (tests)
     llm_provider: str = "ollama"
     llm_model: str = "qwen2.5:7b"          # used for answer synthesis
     llm_fast_model: str = ""               # used for routing/grading; falls back to llm_model
@@ -19,6 +19,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_temperature: float = 0.0
     llm_timeout: float = 180.0
+    llm_max_tokens: int = 2048
+    # Amazon Bedrock: credentials come from the environment (Lambda role, AWS profile), never from config.
+    bedrock_region: str = ""               # empty = AWS_REGION of the runtime
+
+    # --- Public API (used when LexAgent runs as a hosted demo) ----------
+    cors_origins: str = ""                 # comma-separated; empty = no CORS headers from the app
+    max_question_chars: int = 500
+    rate_limit_per_minute: int = 5         # per client IP, per running instance
+    daily_question_cap: int = 0            # 0 = unlimited; >0 needs a counter (DynamoDB table or in-memory)
+    usage_table: str = ""                  # DynamoDB table for the daily cap; empty = in-memory counter
 
     # --- Embeddings / retrieval ---------------------------------------
     # "fastembed" (local ONNX models) | "hash" (dependency-free, tests only)

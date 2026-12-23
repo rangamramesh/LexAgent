@@ -66,6 +66,50 @@ class AnthropicLLM:
         return "".join(b.get("text", "") for b in r.json()["content"])
 
 
+class BedrockLLM:
+    """Amazon Bedrock through the model-agnostic Converse API.
+
+    Credentials come from the standard AWS chain (the Lambda execution role in production,
+    an AWS profile locally), so no key ever lives in config. Some open models reject a
+    separate system prompt; for those the system text is folded into the user turn.
+    """
+
+    def __init__(self, s: Settings, client: Any | None = None):
+        self.s = s
+        if client is None:
+            import boto3
+            from botocore.config import Config
+            kw = {"region_name": s.bedrock_region} if s.bedrock_region else {}
+            client = boto3.client("bedrock-runtime", config=Config(read_timeout=s.llm_timeout,
+                                                                    retries={"max_attempts": 3, "mode": "adaptive"}), **kw)
+        self.client = client
+        self._no_system: set[str] = set()   # models that refused a system prompt
+
+    def chat(self, system: str, user: str, *, json_mode: bool = False, fast: bool = False) -> str:
+        model = self.s.fast_model if fast else self.s.llm_model
+        if json_mode:
+            system += "\n\nRespond with a single JSON object and nothing else."
+        req: dict[str, Any] = {
+            "modelId": model,
+            "inferenceConfig": {"maxTokens": self.s.llm_max_tokens, "temperature": self.s.llm_temperature},
+        }
+        if model not in self._no_system:
+            try:
+                return self._text(self.client.converse(
+                    **req, system=[{"text": system}],
+                    messages=[{"role": "user", "content": [{"text": user}]}]))
+            except Exception as e:  # botocore ValidationException when the model has no system role
+                if "system" not in str(e).lower():
+                    raise
+                self._no_system.add(model)
+        return self._text(self.client.converse(
+            **req, messages=[{"role": "user", "content": [{"text": f"{system}\n\n---\n\n{user}"}]}]))
+
+    @staticmethod
+    def _text(resp: dict) -> str:
+        return "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+
+
 class FakeLLM:
     """Deterministic LLM for tests: `handler(system, user, json_mode)` returns the reply."""
 
@@ -84,6 +128,8 @@ def get_llm(s: Settings | None = None) -> LLM:
         return OllamaLLM(s)
     if s.llm_provider == "anthropic":
         return AnthropicLLM(s)
+    if s.llm_provider == "bedrock":
+        return BedrockLLM(s)
     raise ValueError(f"Unknown LLM_PROVIDER {s.llm_provider!r}")
 
 

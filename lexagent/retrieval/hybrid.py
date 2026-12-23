@@ -2,8 +2,12 @@
 then optionally reranked by a cross-encoder. Supports metadata filters and exact article lookup."""
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from qdrant_client import QdrantClient, models
 from rank_bm25 import BM25Okapi
@@ -63,7 +67,8 @@ class HybridRetriever:
         if not s.chunks_path.exists():
             raise FileNotFoundError("No index found. Run `lexagent ingest` first.")
         chunks = load_chunks(s.chunks_path)
-        return cls(chunks, get_embedder(s), QdrantClient(path=str(s.qdrant_path)), s, _load_reranker(s))
+        return cls(chunks, get_embedder(s), QdrantClient(path=str(_writable_copy(s.qdrant_path))), s,
+                   _load_reranker(s))
 
     # ---------- search ----------
     def _vector(self, query: str, regs: list[str] | None, k: int) -> list[str]:
@@ -117,6 +122,17 @@ class HybridRetriever:
                 h.score = float(sc) + (10.0 if "lookup" in h.sources else 0.0)
             hits.sort(key=lambda h: h.score, reverse=True)
         return hits[:k]
+
+
+def _writable_copy(path: Path) -> Path:
+    """Embedded Qdrant needs a writable folder (it takes a lock file). On AWS Lambda the image is
+    read-only, so the prebuilt index is copied to /tmp once per cold start; it is only a few MB."""
+    if not path.exists() or os.access(path, os.W_OK):
+        return path
+    tmp = Path(tempfile.gettempdir()) / "lexagent-qdrant"
+    if not tmp.exists():
+        shutil.copytree(path, tmp)
+    return tmp
 
 
 def _load_reranker(s: Settings):

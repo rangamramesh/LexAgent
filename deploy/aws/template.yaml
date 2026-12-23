@@ -1,0 +1,147 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  LexAgent public demo: FastAPI agent on AWS Lambda (container image, response streaming
+  through a function URL) with Amazon Bedrock as the LLM. Built for a portfolio demo:
+  scales to zero, hard daily question cap, optional monthly budget alert.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: https://rangamramesh.github.io
+    Description: Web page allowed to call the API from a browser (CORS).
+  AnswerModel:
+    Type: String
+    Default: google.gemma-3-12b-it
+    Description: Bedrock model ID that writes the final cited answer.
+  FastModel:
+    Type: String
+    Default: google.gemma-3-12b-it
+    Description: Bedrock model ID for routing, grading, rewriting and verifying.
+  DailyQuestionCap:
+    Type: Number
+    Default: 200
+    MinValue: 1
+    Description: Hard limit on questions per UTC day across all users.
+  RateLimitPerMinute:
+    Type: Number
+    Default: 5
+    Description: Questions per minute per visitor IP (per warm instance).
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: >
+      Max parallel executions. 0 = not set. New AWS accounts often cannot reserve concurrency
+      (their account limit is too low), so leave 0 until your account limit is 1000.
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Email for a monthly AWS budget alert. Empty = no budget is created.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+    Description: Monthly budget in USD for the alert.
+
+Conditions:
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+  HasBudget: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Resources:
+  UsageTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: day
+          AttributeType: S
+      KeySchema:
+        - AttributeName: day
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  LexAgentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures: [x86_64]
+      MemorySize: 2048
+      Timeout: 180
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          LLM_PROVIDER: bedrock
+          LLM_MODEL: !Ref AnswerModel
+          LLM_FAST_MODEL: !Ref FastModel
+          LLM_MAX_TOKENS: "1500"
+          DAILY_QUESTION_CAP: !Ref DailyQuestionCap
+          RATE_LIMIT_PER_MINUTE: !Ref RateLimitPerMinute
+          USAGE_TABLE: !Ref UsageTable
+          MAX_QUESTION_CHARS: "500"
+          CORS_ORIGINS: ""          # CORS is handled by the function URL below
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsageTable
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/*
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: RESPONSE_STREAM
+        Cors:
+          AllowOrigins: [!Ref AllowedOrigin]
+          AllowMethods: [GET, POST]
+          AllowHeaders: [content-type]
+          MaxAge: 3600
+    Metadata:
+      Dockerfile: Dockerfile.lambda
+      DockerContext: ../..
+      DockerTag: latest
+
+  # Since Oct 2025 a public function URL needs lambda:InvokeFunction as well as
+  # lambda:InvokeFunctionUrl (SAM adds the latter). Limited to calls made via the URL.
+  FunctionUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LexAgentFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudget
+    Properties:
+      Budget:
+        BudgetName: lexagent-demo-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+
+Outputs:
+  ApiUrl:
+    Description: Public HTTPS address of the LexAgent API (paste into the chat page).
+    Value: !GetAtt LexAgentFunctionUrl.FunctionUrl
+  FunctionName:
+    Value: !Ref LexAgentFunction

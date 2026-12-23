@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Any
+from typing import Any, Iterator
 
 from langgraph.graph import END, START, StateGraph
 
@@ -174,7 +174,28 @@ def build_graph(llm: LLM | None = None, retriever: HybridRetriever | None = None
     return LexAgent(llm or get_llm(s), retriever or HybridRetriever.load(s), s).build()
 
 
+def _graph(graph=None):
+    return graph if graph is not None else _cached.setdefault("graph", build_graph())
+
+
 def run(question: str, graph=None) -> AgentState:
-    if graph is None:
-        graph = _cached.setdefault("graph", build_graph())
-    return graph.invoke({"question": question, "trace": []}, {"recursion_limit": 40})
+    return _graph(graph).invoke({"question": question, "trace": []}, {"recursion_limit": 40})
+
+
+def stream(question: str, graph=None) -> Iterator[tuple[str, dict]]:
+    """Run the agent and yield ("step", trace_entry) as each node finishes, then ("result", final).
+
+    Lets a UI show the agent working (route → retrieve → grade → ...) instead of a spinner.
+    """
+    state: dict[str, Any] = {"question": question, "trace": []}
+    for chunk in _graph(graph).stream({"question": question, "trace": []}, {"recursion_limit": 40},
+                                      stream_mode="updates"):
+        for update in chunk.values():
+            if not update:
+                continue
+            for entry in update.get("trace", []):
+                state["trace"].append(entry)
+                yield "step", entry
+            state.update({k: v for k, v in update.items() if k != "trace"})
+    yield "result", {"answer": state.get("answer", ""), "sources": state.get("sources", []),
+                     "verified": state.get("verified"), "trace": state["trace"]}
