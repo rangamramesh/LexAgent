@@ -80,12 +80,9 @@ lexagent ask "Is a CV-screening tool high-risk under the AI Act?" --trace
 python evals/run_eval.py            # add --judge for LLM-as-judge faithfulness
 ```
 
-| System | context_recall | citation_recall | faithfulness | scope_accuracy | latency_s |
-|---|---|---|---|---|---|
-| naive | _run me_ | | | n/a | |
-| agentic | _run me_ | | | | |
-
-<sub>Fill in with your results; the script writes a ready-to-paste table to `evals/results/`.</sub>
+It reports, for each system, **context recall** (expected articles retrieved), **citation recall** (expected
+articles cited), **faithfulness** (optional LLM judge), **scope accuracy** (correct refusal of out-of-scope
+questions) and **latency**, and writes a ready-to-paste table to `evals/results/`.
 
 ---
 
@@ -95,7 +92,7 @@ python evals/run_eval.py            # add --judge for LLM-as-judge faithfulness
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Project structure, ingestion and agent flow diagrams, hybrid retrieval, state, a request step by step, configuration |
 | [Glossary](docs/GLOSSARY.md) | RAG, agentic, retrieval, LangGraph, evaluation and EU regulation terms, each linked to the code |
-| [Interview prep](docs/INTERVIEW_PREP.md) | Pitches, whiteboard diagram, design trade-offs, likely questions with answers, production and limitations |
+| [Design notes](docs/DESIGN_NOTES.md) | Design decisions and trade-offs, design FAQ, production roadmap, known limitations and key parameters |
 
 ---
 

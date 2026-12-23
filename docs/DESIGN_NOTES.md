@@ -1,56 +1,16 @@
-# Interview Prep: Talking About LexAgent
+# Design Notes
 
-Use this to practise explaining the project. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the details and [GLOSSARY.md](GLOSSARY.md) for the terms.
+Why LexAgent is built the way it is, common questions about the design, and what would change for production. See [ARCHITECTURE.md](ARCHITECTURE.md) for the structure and [GLOSSARY.md](GLOSSARY.md) for the terms.
 
-- [1. Pitches](#1-pitches)
-- [2. Whiteboard version](#2-whiteboard-version)
-- [3. Design decisions and trade-offs](#3-design-decisions-and-trade-offs)
-- [4. Likely questions with answers](#4-likely-questions-with-answers)
-- [5. Taking it to production](#5-taking-it-to-production)
-- [6. Honest limitations](#6-honest-limitations)
-- [7. Numbers to know](#7-numbers-to-know)
-- [8. Practice checklist](#8-practice-checklist)
+- [Design decisions and trade-offs](#design-decisions-and-trade-offs)
+- [Design FAQ](#design-faq)
+- [Production roadmap](#production-roadmap)
+- [Known limitations](#known-limitations)
+- [Key parameters](#key-parameters)
 
 ---
 
-## 1. Pitches
-
-### 30 seconds
-
-> LexAgent answers compliance questions about the EU AI Act, GDPR and Digital Services Act with article-level citations. Instead of a single retrieve-and-answer step, it's a LangGraph agent: it plans sub-questions, runs hybrid search, grades its own evidence, rewrites queries when evidence is weak, and has a verifier reject unsupported claims. It runs fully locally on open models, and I benchmarked it against a naive RAG baseline on a 33-question golden set.
-
-### 2 minutes (add these to the 30-second version)
-
-1. **Problem.** Legal questions are multi-part and need exact citations. Naive RAG retrieves once and, if it misses, the model guesses.
-2. **Data.** I chunk regulations by article, recital and annex rather than fixed token windows, so every passage maps to a precise citation.
-3. **Retrieval.** Hybrid: vector search for meaning, BM25 for exact terms like "Annex III", fused with Reciprocal Rank Fusion, plus exact lookup when an article is named, then a cross-encoder reranker.
-4. **Agent.** A state machine with two bounded self-correction loops: grade → rewrite → retrieve, and generate → verify → regenerate. If evidence never becomes sufficient, it says so instead of guessing.
-5. **Proof.** An eval harness measures context recall, citation recall, faithfulness, out-of-scope refusal and latency for naive vs agentic. *(Quote your numbers here.)*
-6. **Engineering.** Provider-agnostic LLM layer, FastAPI, Streamlit UI showing the agent's steps, Docker, and offline tests with a scripted LLM running in CI.
-
----
-
-## 2. Whiteboard version
-
-Practise drawing this in under two minutes:
-
-```mermaid
-flowchart LR
-    Q([Q]) --> RT[Route/Plan]
-    RT --> RE[Retrieve<br/>vector+BM25+RRF+rerank]
-    RE --> GR{Grade}
-    GR -- weak --> RW[Rewrite] --> RE
-    GR -- ok --> GE[Generate + cite]
-    GE --> VE{Verify}
-    VE -- unsupported --> GE
-    VE -- ok --> A([Answer])
-```
-
-Talk track: *"Two loops. The first fixes bad retrieval, the second fixes bad generation. Both are capped so cost and latency are bounded."*
-
----
-
-## 3. Design decisions and trade-offs
+## Design decisions and trade-offs
 
 | Decision | Why | Trade-off / alternative |
 |---|---|---|
@@ -68,7 +28,7 @@ Talk track: *"Two loops. The first fixes bad retrieval, the second fixes bad gen
 
 ---
 
-## 4. Likely questions with answers
+## Design FAQ
 
 ### Fundamentals
 
@@ -120,9 +80,6 @@ A 33-question golden set covering the three regulations, a multi-regulation ques
 **Q: What are the weaknesses of LLM-as-judge?**
 The judge can be lenient, biased toward fluent answers, or share the generator's blind spots, especially if it's the same model. I'd validate it by hand-labelling a sample and checking agreement, and use a different or stronger model as judge.
 
-**Q: What did the agentic version improve, and what did it cost?**
-*(Answer from your results.)* Typically: higher recall and citation accuracy on multi-part and vaguely worded questions, correct refusals, at the cost of more LLM calls and higher latency. Be ready to say which questions improved and which didn't.
-
 ### Engineering
 
 **Q: How is the code tested without a GPU or model?**
@@ -133,9 +90,9 @@ Change `LLM_PROVIDER` and `LLM_MODEL` in `.env`. All model access goes through o
 
 ---
 
-## 5. Taking it to production
+## Production roadmap
 
-Good answers to "How would you scale or productionise this?":
+How this would change to run as a production service:
 
 - **Serving:** run the API behind a load balancer; move Qdrant to server mode; cache embeddings and frequent answers.
 - **Latency:** stream the final answer; run sub-question retrievals in parallel; use a small model for control steps; skip the verifier for simple lookups.
@@ -147,9 +104,7 @@ Good answers to "How would you scale or productionise this?":
 
 ---
 
-## 6. Honest limitations
-
-Interviewers respect candidates who know the weak spots:
+## Known limitations
 
 - The verifier is itself an LLM, so it can miss errors or flag correct claims.
 - Small local models sometimes misgrade relevance in long passage lists.
@@ -160,7 +115,7 @@ Interviewers respect candidates who know the weak spots:
 
 ---
 
-## 7. Numbers to know
+## Key parameters
 
 | Thing | Value |
 |---|---|
@@ -176,16 +131,3 @@ Interviewers respect candidates who know the weak spots:
 | LLM calls, best case | 4 (route, grade, generate, verify) |
 | Golden set | 33 questions |
 | Tests | 16, offline, under 1 second |
-| Your eval results | *fill in after running `python evals/run_eval.py`* |
-
----
-
-## 8. Practice checklist
-
-- [ ] Say the 30-second pitch without notes
-- [ ] Draw the whiteboard diagram in under 2 minutes
-- [ ] Explain RRF and bi- vs cross-encoder with a simple example
-- [ ] Run `lexagent ask "…" --trace` and narrate each step out loud
-- [ ] Run the evals and know your numbers and one failure case
-- [ ] Explain one thing you'd change, and why
-- [ ] Walk through `graph.py` from top to bottom in 5 minutes
